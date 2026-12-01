@@ -10,14 +10,14 @@ import (
 func (h *Handler) handleAuditList(w http.ResponseWriter, r *http.Request, _ *principal) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"), 100)
 	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_limit", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_limit", err.Error())
 		return
 	}
 	var beforeID int64
 	if raw := r.URL.Query().Get("before"); raw != "" {
 		beforeID, err = strconv.ParseInt(raw, 10, 64)
 		if err != nil || beforeID < 0 {
-			writeAPIError(w, http.StatusBadRequest, "invalid_cursor", "before must be a non-negative integer")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_cursor", "before must be a non-negative integer")
 			return
 		}
 	}
@@ -30,7 +30,7 @@ func (h *Handler) handleAuditList(w http.ResponseWriter, r *http.Request, _ *pri
 	})
 	if err != nil {
 		h.Logger.Error("list audit events failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	response := map[string]any{"events": events}

@@ -1,3 +1,4 @@
+import { hasTranslation, t, tf } from "@/lib/i18n";
 const mediaTypes: Record<string, string> = {
   "application/vnd.oci.image.index.v1+json": "多架构镜像清单",
   "application/vnd.docker.distribution.manifest.list.v2+json": "多架构镜像清单",
@@ -59,6 +60,10 @@ const auditMessages: Record<string, string> = {
   "range request streamed without caching": "分段请求未写入缓存",
   "cache bypass": "已直接回源",
   "process restarted": "服务重启，任务已中断",
+  "logical capacity exceeded": "逻辑容量已超出限制",
+  "minimum free disk space would be violated": "可用磁盘空间不足",
+  "insufficient storage": "存储空间不足",
+  "only cache repositories can be evicted": "只能清理代理缓存仓库",
 };
 
 const jobProgressMessages: Record<string, string> = {
@@ -87,88 +92,99 @@ const storageTargetIds: Record<string, string> = {
   full: "完整检查",
 };
 
-export const auditActionOptions = Object.entries(auditActions).map(([value, label]) => ({ value, label }));
+export function auditActionOptions() {
+  return Object.entries(auditActions).map(([value, label]) => ({ value, label: t(label) }));
+}
 
 export function contentKindLabel(value?: string) {
-  return value === "manifest" ? "镜像清单" : value === "blob" ? "镜像层" : "镜像内容";
+  return value === "manifest" ? t("镜像清单") : value === "blob" ? t("镜像层") : t("镜像内容");
 }
 
 export function mediaTypeLabel(value?: string) {
   if (!value) return "—";
-  return mediaTypes[value] ?? "其他镜像内容";
+  return t(mediaTypes[value] ?? "其他镜像内容");
 }
 
 export function jobTypeLabel(value?: string) {
-  return jobTypes[value || ""] ?? "运维任务";
+  return t(jobTypes[value || ""] ?? "运维任务");
 }
 
 export function scopeLabel(value?: string) {
-  return scopes[value || ""] ?? "其他权限";
+  return t(scopes[value || ""] ?? "其他权限");
 }
 
 export function authTypeLabel(value?: string) {
-  return authTypes[value || ""] ?? "未配置";
+  return t(authTypes[value || ""] ?? "未配置");
 }
 
 export function actorTypeLabel(value?: string) {
-  return actorTypes[value || ""] ?? "其他来源";
+  return t(actorTypes[value || ""] ?? "其他来源");
 }
 
 export function targetTypeLabel(value?: string) {
-  return targetTypes[value || ""] ?? "其他对象";
+  return t(targetTypes[value || ""] ?? "其他对象");
 }
 
 export function registryEventLabel(value?: string) {
-  return eventTypes[value || ""] ?? "镜像访问";
+  return t(eventTypes[value || ""] ?? "镜像访问");
 }
 
 export function uploadStateLabel(value?: string) {
-  return uploadStates[value || ""] ?? "处理中";
+  return t(uploadStates[value || ""] ?? "处理中");
 }
 
 export function auditActionLabel(value?: string) {
-  return auditActions[value || ""] ?? "其他操作";
+  return t(auditActions[value || ""] ?? "其他操作");
 }
 
 export function auditMessageLabel(value?: string) {
   if (!value) return "";
-  if (/^status=\d+$/.test(value)) return "代理连接测试完成";
+  if (/^status=\d+$/.test(value)) return t("代理连接测试完成");
   if (/upstream|token endpoint|dial tcp|proxyconnect|x509|deadline exceeded|no such host|connection refused/i.test(value)) return upstreamHealthMessageLabel(value);
-  return auditMessages[value] ?? value;
+  const fixed = auditMessages[value];
+  if (fixed) return t(fixed);
+  if (/[\u4e00-\u9fff]/.test(value)) return hasTranslation(value) ? t(value) : t("详情请查看服务日志");
+  if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value;
+  return t("详情请查看服务日志");
 }
 
 export function upstreamHealthMessageLabel(value?: string) {
   if (!value) return "";
-  if (/[\u4e00-\u9fff]/.test(value)) return value;
+  if (/[\u4e00-\u9fff]/.test(value)) return hasTranslation(value) ? t(value) : t("上游连接检查失败，请检查地址、网络代理与登录凭证");
   let match = value.match(/^upstream token endpoint returned (\d+)$/i);
-  if (match) return `上游身份验证失败（HTTP ${match[1]}）`;
+  if (match) return tf`上游身份验证失败（HTTP ${match[1]}）`;
   match = value.match(/^upstream returned (?:HTTP )?(\d+)$/i);
-  if (match) return `上游返回异常状态（HTTP ${match[1]}）`;
-  if (/token realm must use HTTPS/i.test(value)) return "上游令牌服务地址必须使用 HTTPS";
-  if (/invalid upstream token realm|token refresh produced no token|token response has no token/i.test(value)) return "上游身份验证配置异常";
-  if (/timeout|deadline exceeded/i.test(value)) return "连接上游超时";
-  if (/x509|certificate/i.test(value)) return "上游 HTTPS 证书校验失败";
-  if (/proxyconnect|dial tcp|connection refused|no such host|network is unreachable/i.test(value)) return "无法连接上游，请检查地址和网络代理";
-  return "上游连接检查失败，请检查地址、网络代理与登录凭证";
+  if (match) return tf`上游返回异常状态（HTTP ${match[1]}）`;
+  if (/token realm must use HTTPS/i.test(value)) return t("上游令牌服务地址必须使用 HTTPS");
+  if (/invalid upstream token realm|token refresh produced no token|token response has no token/i.test(value)) return t("上游身份验证配置异常");
+  if (/timeout|deadline exceeded/i.test(value)) return t("连接上游超时");
+  if (/x509|certificate/i.test(value)) return t("上游 HTTPS 证书校验失败");
+  if (/proxyconnect|dial tcp|connection refused|no such host|network is unreachable/i.test(value)) return t("无法连接上游，请检查地址和网络代理");
+  return t("上游连接检查失败，请检查地址、网络代理与登录凭证");
 }
 
 export function jobProgressLabel(value?: string) {
   if (!value) return "";
   const fixed = jobProgressMessages[value];
-  if (fixed) return fixed;
+  if (fixed) return t(fixed);
   const eviction = value.match(/^evicting digest (\d+)\/(\d+)$/);
-  if (eviction) return `正在清理缓存内容 ${eviction[1]}/${eviction[2]}`;
-  return /[\u4e00-\u9fff]/.test(value) ? value : "正在处理任务";
+  if (eviction) return tf`正在清理缓存内容 ${eviction[1]}/${eviction[2]}`;
+  return /[\u4e00-\u9fff]/.test(value) && hasTranslation(value) ? t(value) : t("正在处理任务");
 }
 
 export function jobErrorLabel(value?: string) {
   if (!value) return "";
-  return auditMessages[value] ?? value;
+  const fixed = auditMessages[value];
+  if (fixed) return t(fixed);
+  if (/[\u4e00-\u9fff]/.test(value)) return hasTranslation(value) ? t(value) : t("任务执行失败，请查看服务日志");
+  if (/^invalid fsck mode/i.test(value)) return t("存储检查模式无效");
+  if (/upstream|token endpoint|dial tcp|proxyconnect|x509|deadline exceeded|no such host|connection refused|network is unreachable/i.test(value)) return upstreamHealthMessageLabel(value);
+  return t("任务执行失败，请查看服务日志");
 }
 
 export function auditTargetIdLabel(targetType?: string, value?: string) {
   if (!value) return "—";
-  if (targetType === "config") return configTargetIds[value] ?? "系统设置";
-  if (targetType === "storage") return storageTargetIds[value] ?? "存储设置";
+  if (targetType === "config") return t(configTargetIds[value] ?? "系统设置");
+  if (targetType === "storage") return t(storageTargetIds[value] ?? "存储设置");
   return value;
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/kube-dosh/crproxy/internal/auth"
 	"github.com/kube-dosh/crproxy/internal/id"
+	"github.com/kube-dosh/crproxy/internal/localization"
 	"github.com/kube-dosh/crproxy/internal/store"
 )
 
@@ -53,8 +54,12 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-func writeAPIError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, apiErrorBody{Code: code, Message: message})
+func writeAPIError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	writeJSON(w, status, apiErrorBody{Code: code, Message: apiErrorMessage(r, code, message)})
+}
+
+func apiErrorMessage(r *http.Request, code, message string) string {
+	return localization.TranslateAPIError(localization.FromRequest(r), code, message)
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {

@@ -18,7 +18,7 @@ func (h *Handler) handleTokenList(w http.ResponseWriter, r *http.Request, p *pri
 	all := r.URL.Query().Get("all") == "1"
 	if all || (queryUser != "" && queryUser != p.Identity.UserID) {
 		if !p.Identity.HasScope("admin") {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "only administrators can list other users' tokens")
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "only administrators can list other users' tokens")
 			return
 		}
 		targetUser = queryUser
@@ -26,7 +26,7 @@ func (h *Handler) handleTokenList(w http.ResponseWriter, r *http.Request, p *pri
 	tokens, err := h.Store.ListAPITokens(r.Context(), targetUser)
 	if err != nil {
 		h.Logger.Error("list API tokens failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	result := make([]tokenResponse, 0, len(tokens))
@@ -43,41 +43,41 @@ func (h *Handler) handleTokenCreate(w http.ResponseWriter, r *http.Request, p *p
 		ExpiresInDays int      `json:"expiresInDays"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	if body.Name == "" || len(body.Name) > 100 {
-		writeAPIError(w, http.StatusBadRequest, "invalid_name", "token name must be between 1 and 100 characters")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_name", "token name must be between 1 and 100 characters")
 		return
 	}
 	if len(body.Scopes) == 0 {
-		writeAPIError(w, http.StatusBadRequest, "invalid_scopes", "at least one scope is required")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_scopes", "at least one scope is required")
 		return
 	}
 	if err := auth.ValidatePATScopes(body.Scopes); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_scopes", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_scopes", err.Error())
 		return
 	}
 	granted := identityScopes(p.Identity)
 	for _, scope := range body.Scopes {
 		if !granted[scope] {
-			writeAPIError(w, http.StatusForbidden, "scope_exceeds_role", "token scope exceeds your permissions")
+			writeAPIError(w, r, http.StatusForbidden, "scope_exceeds_role", "token scope exceeds your permissions")
 			return
 		}
 	}
 	if body.ExpiresInDays < 0 || body.ExpiresInDays > 3650 {
-		writeAPIError(w, http.StatusBadRequest, "invalid_expiry", "expiresInDays must be between 0 and 3650")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_expiry", "expiresInDays must be between 0 and 3650")
 		return
 	}
 	active, err := h.Store.CountActiveAPITokens(r.Context(), p.Identity.UserID, time.Now().UTC())
 	if err != nil {
 		h.Logger.Error("count active API tokens failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if active >= maxActiveTokensPerUser {
-		writeAPIError(w, http.StatusConflict, "token_limit", "active token limit reached")
+		writeAPIError(w, r, http.StatusConflict, "token_limit", "active token limit reached")
 		return
 	}
 	var expiresAt *time.Time
@@ -88,22 +88,22 @@ func (h *Handler) handleTokenCreate(w http.ResponseWriter, r *http.Request, p *p
 	full, tokenID, prefix, secretHash, err := auth.GeneratePAT()
 	if err != nil {
 		h.Logger.Error("generate API token failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if _, err := h.Store.CreateAPIToken(r.Context(), tokenID, p.Identity.UserID, body.Name, prefix, secretHash, body.Scopes, expiresAt); err != nil {
 		if isUniqueConstraint(err) {
-			writeAPIError(w, http.StatusConflict, "token_name_exists", "an active token with this name already exists")
+			writeAPIError(w, r, http.StatusConflict, "token_name_exists", "an active token with this name already exists")
 			return
 		}
 		h.Logger.Error("create API token failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	token, err := h.Store.APITokenByID(r.Context(), tokenID)
 	if err != nil {
 		h.Logger.Error("read created API token failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "auth.token.create", "token", tokenID, "success", "")
@@ -117,22 +117,22 @@ func (h *Handler) handleTokenRevoke(w http.ResponseWriter, r *http.Request, p *p
 	tokenID := r.PathValue("id")
 	token, err := h.Store.APITokenByID(r.Context(), tokenID)
 	if errors.Is(err, store.ErrNotFound) {
-		writeAPIError(w, http.StatusNotFound, "token_not_found", "token not found")
+		writeAPIError(w, r, http.StatusNotFound, "token_not_found", "token not found")
 		return
 	}
 	if err != nil {
 		h.Logger.Error("read API token failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if token.UserID != p.Identity.UserID && !p.Identity.HasScope("admin") {
-		writeAPIError(w, http.StatusNotFound, "token_not_found", "token not found")
+		writeAPIError(w, r, http.StatusNotFound, "token_not_found", "token not found")
 		return
 	}
 	if token.RevokedAt == nil {
 		if err := h.Store.RevokeAPIToken(r.Context(), tokenID); err != nil && !errors.Is(err, store.ErrNotFound) {
 			h.Logger.Error("revoke API token failed", "error", err)
-			writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+			writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 			return
 		}
 		h.recordAudit(r, "user", p.Identity.UserID, "auth.token.revoke", "token", tokenID, "success", "")

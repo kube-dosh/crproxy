@@ -41,7 +41,7 @@ The product is deliberately smaller than Harbor. It runs as one Go process, stor
 
 ![Upstream management](docs/images/readme/upstreams.png)
 
-> Screenshots are captured from an isolated demo instance. The management console is currently Chinese-first; the registry API and command-line interface are language-neutral.
+> Screenshots are captured from an isolated demo instance. The management console supports English and Simplified Chinese, defaults to English, and remembers each browser's choice. Registry protocol messages and operational CLI logs remain language-neutral English for client and tooling compatibility.
 
 ## Features
 
@@ -54,6 +54,7 @@ The product is deliberately smaller than Harbor. It runs as one Go process, stor
 | Access control | Global `admin`, `operator`, and `viewer` roles, PAT action scopes, account lifecycle, password changes, and audit records for authentication and write operations |
 | Storage lifecycle | Logical quotas for local and cache data, high/low watermarks, LRU eviction, temp/trash cleanup, GC, fsck, and resumable upload sessions |
 | Management console | Embedded React console for overview, repositories, cache entries, upstreams, storage, uploads, users, tokens, audit logs, and runtime settings |
+| Localization | English and Simplified Chinese console, English by default, request-aware management API errors, locale-aware dates, and no browser-language auto-selection |
 | Networking and TLS | Shared or separate management listener, native TLS with atomic certificate reload, trusted reverse-proxy handling, HSTS, and outbound HTTP/HTTPS proxy support |
 | Observability | Health/readiness endpoints, Prometheus metrics, request and cache activity, upstream health checks, and structured server logs |
 | Operations | Offline backup/restore, master-key rotation, systemd integration, multi-architecture binaries, and multi-architecture container images |
@@ -442,6 +443,7 @@ docs/                    design, deployment, conformance, and acceptance documen
 - [Authentication and TLS design](docs/auth-design.md)
 - [Storage and cache design](docs/storage-design.md)
 - [Frontend design](docs/frontend-design.md)
+- [Localization policy](docs/localization.md)
 - [Release acceptance baseline](docs/acceptance-baseline.md)
 - [OCI conformance report](docs/conformance-report.md)
 - [Podman smoke test](docs/podman-smoke.md)

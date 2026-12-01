@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Boxes, Clock3, GitBranch, Globe2, HardDrive, KeyRound, Layers3, ScrollText, Server } from "lucide-react";
@@ -40,9 +41,9 @@ export function AboutPage() {
 
   return <>
     <PageHeader
-      title="关于 CRProxy"
-      description="轻量、自托管的 OCI 镜像仓库与多上游代理缓存。"
-      actions={<Button asChild variant="outline" size="sm"><a href="https://codeberg.org/aido/crproxy" target="_blank" rel="noreferrer">项目仓库<ArrowUpRight className="h-4 w-4" /></a></Button>}
+      title={t("关于 CRProxy")}
+      description={t("轻量、自托管的 OCI 镜像仓库与多上游代理缓存。")}
+      actions={<Button asChild variant="outline" size="sm"><a href="https://codeberg.org/aido/crproxy" target="_blank" rel="noreferrer">{t("项目仓库")}<ArrowUpRight className="h-4 w-4" /></a></Button>}
     />
 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
@@ -52,45 +53,45 @@ export function AboutPage() {
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">C</div>
             <div className="min-w-0">
               <CardTitle className="text-xl">CRProxy</CardTitle>
-              <CardDescription className="mt-1">私有镜像仓库与多上游按需缓存</CardDescription>
+              <CardDescription className="mt-1">{t("私有镜像仓库与多上游按需缓存")}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
-          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">CRProxy 为团队提供统一的镜像入口：既可以保存和分发私有镜像，也可以按需缓存公共上游镜像，让内网、边缘节点和 CI/CD 环境更快、更稳定地获取容器镜像。</p>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{t("CRProxy 为团队提供统一的镜像入口：既可以保存和分发私有镜像，也可以按需缓存公共上游镜像，让内网、边缘节点和 CI/CD 环境更快、更稳定地获取容器镜像。")}</p>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">版本 {info?.version || "—"}</Badge>
+            <Badge variant="outline">{t("版本")}{info?.version || "—"}</Badge>
             <Badge variant="secondary">OCI {info?.ociSpec || "1.1"}</Badge>
-            <Badge variant="outline">标准镜像客户端</Badge>
+            <Badge variant="outline">{t("标准镜像客户端")}</Badge>
           </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2"><Server className="h-4 w-4 text-primary" /><CardTitle>服务信息</CardTitle></div>
-          <CardDescription>当前实例的基本运行信息。</CardDescription>
+          <div className="flex items-center gap-2"><Server className="h-4 w-4 text-primary" /><CardTitle>{t("服务信息")}</CardTitle></div>
+          <CardDescription>{t("当前实例的基本运行信息。")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="min-w-0 rounded-lg border bg-muted/15 p-3">
-            <p className="text-xs text-muted-foreground">管理台地址</p>
+            <p className="text-xs text-muted-foreground">{t("管理台地址")}</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <code className="min-w-0 break-all font-mono text-xs">{managementURL}</code>
-              <CopyButton value={managementURL} label="复制管理台地址" className="h-7 shrink-0 px-1.5" />
+              <CopyButton value={managementURL} label={t("复制管理台地址")} className="h-7 shrink-0 px-1.5" />
             </div>
           </div>
           <div className="min-w-0 rounded-lg border bg-muted/15 p-3">
-            <p className="text-xs text-muted-foreground">镜像仓库地址</p>
+            <p className="text-xs text-muted-foreground">{t("镜像仓库地址")}</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <code className="min-w-0 break-all font-mono text-xs">{registryURL}</code>
-              <CopyButton value={registryURL} label="复制镜像仓库地址" className="h-7 shrink-0 px-1.5" />
+              <CopyButton value={registryURL} label={t("复制镜像仓库地址")} className="h-7 shrink-0 px-1.5" />
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            <Info label="版本" value={info?.version || "—"} />
-            <Info label="OCI 规范" value={info?.ociSpec || "—"} />
-            <Info label="启动时间" value={formatTime(info?.startedAt)} icon={<Clock3 className="h-3.5 w-3.5" />} />
-            <Info label="客户端" value="Docker / Podman" />
+            <Info label={t("版本")} value={info?.version || "—"} />
+            <Info label={t("OCI 规范")} value={info?.ociSpec || "—"} />
+            <Info label={t("启动时间")} value={formatTime(info?.startedAt)} icon={<Clock3 className="h-3.5 w-3.5" />} />
+            <Info label={t("客户端")} value="Docker / Podman" />
           </dl>
         </CardContent>
       </Card>
@@ -98,30 +99,30 @@ export function AboutPage() {
 
     <div className="mt-6">
       <div className="mb-3">
-        <h2 className="text-base font-semibold">主要能力</h2>
-        <p className="mt-1 text-sm text-muted-foreground">围绕镜像分发、缓存与日常运维提供的核心功能。</p>
+        <h2 className="text-base font-semibold">{t("主要能力")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("围绕镜像分发、缓存与日常运维提供的核心功能。")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {capabilities.map(({ icon: Icon, title, text }) => <Card key={title}><CardContent className="pt-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><h3 className="mt-3 font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></CardContent></Card>)}
+        {capabilities.map(({ icon: Icon, title, text }) => <Card key={title}><CardContent className="pt-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><h3 className="mt-3 font-semibold">{t(title)}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{t(text)}</p></CardContent></Card>)}
       </div>
     </div>
 
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader><CardTitle>适用场景</CardTitle><CardDescription>适合需要自建镜像入口、同时希望减少重复外网拉取的团队。</CardDescription></CardHeader>
+        <CardHeader><CardTitle>{t("适用场景")}</CardTitle><CardDescription>{t("适合需要自建镜像入口、同时希望减少重复外网拉取的团队。")}</CardDescription></CardHeader>
         <CardContent className="space-y-3">
-          {scenarios.map((scenario) => <div key={scenario} className="flex items-start gap-3 rounded-lg border bg-muted/15 p-3 text-sm"><span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" /><span>{scenario}</span></div>)}
+          {scenarios.map((scenario) => <div key={scenario} className="flex items-start gap-3 rounded-lg border bg-muted/15 p-3 text-sm"><span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" /><span>{t(scenario)}</span></div>)}
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>快速入口</CardTitle><CardDescription>直接前往最常用的管理页面。</CardDescription></CardHeader>
+        <CardHeader><CardTitle>{t("快速入口")}</CardTitle><CardDescription>{t("直接前往最常用的管理页面。")}</CardDescription></CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-2">
-          {shortcuts.map(({ href, icon: Icon, title, detail }) => <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></Link>)}
+          {shortcuts.map(({ href, icon: Icon, title, detail }) => <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{t(title)}</span><span className="block truncate text-xs text-muted-foreground">{t(detail)}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></Link>)}
         </CardContent>
       </Card>
     </div>
 
-    <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><GitBranch className="h-3.5 w-3.5" />CRProxy · 专注于私有镜像仓库、多上游缓存与轻量运维</p>
+    <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><GitBranch className="h-3.5 w-3.5" />{t("CRProxy · 专注于私有镜像仓库、多上游缓存与轻量运维")}</p>
   </>;
 }
 

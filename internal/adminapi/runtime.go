@@ -59,11 +59,11 @@ type securityUpdate struct {
 
 func (h *Handler) handleRuntimeSettingsGet(w http.ResponseWriter, r *http.Request, _ *principal) {
 	if h.runtime == nil {
-		writeAPIError(w, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
+		writeAPIError(w, r, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
 		return
 	}
 	if h.runtime.Current() == nil {
-		writeAPIError(w, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is not initialized")
+		writeAPIError(w, r, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is not initialized")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.runtime.View())
@@ -71,12 +71,12 @@ func (h *Handler) handleRuntimeSettingsGet(w http.ResponseWriter, r *http.Reques
 
 func (h *Handler) handleRuntimeSettingsPut(w http.ResponseWriter, r *http.Request, p *principal) {
 	if h.runtime == nil {
-		writeAPIError(w, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
+		writeAPIError(w, r, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
 		return
 	}
 	section := r.PathValue("section")
 	if !runtimeSectionWriteAllowed(p, section) {
-		writeAPIError(w, http.StatusForbidden, "forbidden", "administrator permission is required for this configuration section")
+		writeAPIError(w, r, http.StatusForbidden, "forbidden", "administrator permission is required for this configuration section")
 		return
 	}
 	actor := p.Identity.Username
@@ -91,65 +91,65 @@ func (h *Handler) handleRuntimeSettingsPut(w http.ResponseWriter, r *http.Reques
 	case runtimeconfig.SectionRegistryAuth:
 		var body registryAuthUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateRegistryAuth(r.Context(), body.ExpectedVersion, actor, body.RegistryAuth)
 	case runtimeconfig.SectionWebSession:
 		var body webSessionUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateWebSession(r.Context(), body.ExpectedVersion, actor, body.WebSession)
 	case runtimeconfig.SectionStorage:
 		var body storageUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateStorage(r.Context(), body.ExpectedVersion, actor, body.Storage)
 	case runtimeconfig.SectionUploads:
 		var body uploadsUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateUploads(r.Context(), body.ExpectedVersion, actor, body.Uploads)
 	case runtimeconfig.SectionAudit:
 		var body auditUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateAudit(r.Context(), body.ExpectedVersion, actor, body.Audit)
 	case runtimeconfig.SectionProxy:
 		var body proxyUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateProxy(r.Context(), body.ExpectedVersion, actor, body.Proxy)
 	case runtimeconfig.SectionOutbound:
 		var body outboundProxyUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateOutboundProxy(r.Context(), body.ExpectedVersion, actor, body.OutboundProxyInput)
 	case runtimeconfig.SectionSecurity:
 		var body securityUpdate
 		if decodeJSON(w, r, &body) != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 		view, err = h.runtime.UpdateSecurity(r.Context(), body.ExpectedVersion, actor, body.Security)
 	default:
-		writeAPIError(w, http.StatusNotFound, "unknown_config_section", "unknown runtime configuration section")
+		writeAPIError(w, r, http.StatusNotFound, "unknown_config_section", "unknown runtime configuration section")
 		return
 	}
 	if err != nil {
-		h.writeRuntimeConfigError(w, err)
+		h.writeRuntimeConfigError(w, r, err)
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "config.runtime.update", "config", section, "success", "")
@@ -158,17 +158,17 @@ func (h *Handler) handleRuntimeSettingsPut(w http.ResponseWriter, r *http.Reques
 
 func (h *Handler) handleRuntimeSettingsReset(w http.ResponseWriter, r *http.Request, p *principal) {
 	if h.runtime == nil {
-		writeAPIError(w, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
+		writeAPIError(w, r, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
 		return
 	}
 	section := r.PathValue("section")
 	if !runtimeSectionWriteAllowed(p, section) {
-		writeAPIError(w, http.StatusForbidden, "forbidden", "administrator permission is required for this configuration section")
+		writeAPIError(w, r, http.StatusForbidden, "forbidden", "administrator permission is required for this configuration section")
 		return
 	}
 	var body runtimeUpdate
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	actor := p.Identity.Username
@@ -177,19 +177,19 @@ func (h *Handler) handleRuntimeSettingsReset(w http.ResponseWriter, r *http.Requ
 	}
 	view, err := h.runtime.ResetSection(r.Context(), section, body.ExpectedVersion, actor)
 	if err != nil {
-		h.writeRuntimeConfigError(w, err)
+		h.writeRuntimeConfigError(w, r, err)
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "config.runtime.reset", "config", section, "success", "")
 	writeJSON(w, http.StatusOK, view)
 }
 
-func (h *Handler) writeRuntimeConfigError(w http.ResponseWriter, err error) {
+func (h *Handler) writeRuntimeConfigError(w http.ResponseWriter, r *http.Request, err error) {
 	var conflict *runtimeconfig.ConflictError
 	if errors.As(err, &conflict) {
 		writeJSON(w, http.StatusConflict, apiErrorBody{
 			Code:    "config_version_conflict",
-			Message: "configuration was changed by another administrator",
+			Message: apiErrorMessage(r, "config_version_conflict", "configuration was changed by another administrator"),
 			Details: map[string]any{
 				"section":        conflict.Section,
 				"currentVersion": conflict.CurrentVersion,
@@ -200,15 +200,15 @@ func (h *Handler) writeRuntimeConfigError(w http.ResponseWriter, err error) {
 		return
 	}
 	if errors.Is(err, runtimeconfig.ErrUnknownSection) {
-		writeAPIError(w, http.StatusNotFound, "unknown_config_section", "unknown runtime configuration section")
+		writeAPIError(w, r, http.StatusNotFound, "unknown_config_section", "unknown runtime configuration section")
 		return
 	}
 	if errors.Is(err, runtimeconfig.ErrInvalid) {
-		writeAPIError(w, http.StatusBadRequest, "invalid_runtime_config", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_runtime_config", err.Error())
 		return
 	}
 	h.Logger.Error("update runtime configuration failed", "error", err)
-	writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+	writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 }
 
 func runtimeSectionWriteAllowed(p *principal, section string) bool {
@@ -225,7 +225,7 @@ func runtimeSectionWriteAllowed(p *principal, section string) bool {
 
 func (h *Handler) handleOutboundProxyTest(w http.ResponseWriter, r *http.Request, p *principal) {
 	if h.runtime == nil || h.runtime.Current() == nil {
-		writeAPIError(w, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
+		writeAPIError(w, r, http.StatusServiceUnavailable, "runtime_config_unavailable", "runtime configuration is unavailable")
 		return
 	}
 	var body struct {
@@ -233,7 +233,7 @@ func (h *Handler) handleOutboundProxyTest(w http.ResponseWriter, r *http.Request
 	}
 	if r.ContentLength != 0 {
 		if err := decodeJSON(w, r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+			writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 			return
 		}
 	}
@@ -243,7 +243,7 @@ func (h *Handler) handleOutboundProxyTest(w http.ResponseWriter, r *http.Request
 	}
 	parsed, err := url.Parse(target)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		writeAPIError(w, http.StatusBadRequest, "invalid_test_url", "url must be an absolute HTTP(S) URL")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_test_url", "url must be an absolute HTTP(S) URL")
 		return
 	}
 	effective := h.runtime.Current().Outbound
@@ -256,7 +256,7 @@ func (h *Handler) handleOutboundProxyTest(w http.ResponseWriter, r *http.Request
 	}
 	proxyFunc, err := outbound.ProxyFunc()
 	if err != nil {
-		writeAPIError(w, http.StatusBadGateway, "proxy_config_invalid", err.Error())
+		writeAPIError(w, r, http.StatusBadGateway, "proxy_config_invalid", err.Error())
 		return
 	}
 	transport := &http.Transport{
@@ -270,14 +270,14 @@ func (h *Handler) handleOutboundProxyTest(w http.ResponseWriter, r *http.Request
 	started := time.Now()
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
 	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_test_url", "invalid test URL")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_test_url", "invalid test URL")
 		return
 	}
 	req.Header.Set("User-Agent", "crproxy-outbound-proxy-test/1")
 	resp, err := client.Do(req)
 	if err != nil {
 		h.recordAudit(r, "user", p.Identity.UserID, "config.runtime.proxy_test", "config", "outbound-proxy", "failure", err.Error())
-		writeAPIError(w, http.StatusBadGateway, "proxy_test_failed", err.Error())
+		writeAPIError(w, r, http.StatusBadGateway, "proxy_test_failed", err.Error())
 		return
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))

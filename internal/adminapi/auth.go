@@ -34,11 +34,11 @@ func (h *Handler) authenticated(required string, next apiHandler) http.HandlerFu
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, ok := r.Context().Value(sessionPrincipalContextKey{}).(*principal)
 		if !ok || p == nil {
-			writeAPIError(w, http.StatusUnauthorized, "unauthenticated", "authentication required")
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthenticated", "authentication required")
 			return
 		}
 		if !scopeAllows(p.Identity, required) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "insufficient permissions")
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "insufficient permissions")
 			return
 		}
 		next(w, r, p)
@@ -150,7 +150,7 @@ func (h *Handler) clearSessionCookie(w http.ResponseWriter) {
 
 func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !h.originAllowed(r) {
-		writeAPIError(w, http.StatusForbidden, "origin_invalid", "request origin is not allowed")
+		writeAPIError(w, r, http.StatusForbidden, "origin_invalid", "request origin is not allowed")
 		return
 	}
 	var body struct {
@@ -158,7 +158,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	username := strings.TrimSpace(body.Username)
@@ -166,7 +166,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if allowed, retryAfter := h.limiter.Allow(limitKey); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())+1))
 		h.recordAudit(r, "anonymous", "", "auth.login.failure", "user", username, "denied", "login rate limited")
-		writeAPIError(w, http.StatusTooManyRequests, "rate_limited", "too many login attempts")
+		writeAPIError(w, r, http.StatusTooManyRequests, "rate_limited", "too many login attempts")
 		return
 	}
 	user, err := h.Store.UserByUsername(r.Context(), username)
@@ -174,20 +174,20 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		_ = auth.VerifyPassword(h.dummyPasswordHash, body.Password)
 		h.recordAudit(r, "anonymous", "", "auth.login.failure", "user", username, "failure", "invalid credentials")
 		h.limiter.Failure(limitKey)
-		writeAPIError(w, http.StatusUnauthorized, "invalid_credentials", "username or password is incorrect")
+		writeAPIError(w, r, http.StatusUnauthorized, "invalid_credentials", "username or password is incorrect")
 		return
 	}
 	if !user.Enabled || !auth.VerifyPassword(user.PasswordHash, body.Password) {
 		h.recordAudit(r, "anonymous", "", "auth.login.failure", "user", username, "failure", "invalid credentials")
 		h.limiter.Failure(limitKey)
-		writeAPIError(w, http.StatusUnauthorized, "invalid_credentials", "username or password is incorrect")
+		writeAPIError(w, r, http.StatusUnauthorized, "invalid_credentials", "username or password is incorrect")
 		return
 	}
 	h.limiter.Success(limitKey)
 	sessionID, err := randomToken(32)
 	if err != nil {
 		h.Logger.Error("generate session id failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	now := time.Now().UTC()
@@ -197,7 +197,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	csrfToken := h.deriveCSRF(sessionID)
 	if err := h.Store.CreateSession(r.Context(), hashToken(sessionID), user.ID, hashToken(csrfToken), expiresAt, idleExpiresAt, h.requestInfo.ClientIP(r), r.UserAgent()); err != nil {
 		h.Logger.Error("create session failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	_ = h.Store.TouchUserLogin(r.Context(), user.ID)
@@ -213,7 +213,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request, p *principal) {
 	if err := h.Store.DeleteSession(r.Context(), p.SessionIDHash); err != nil {
 		h.Logger.Error("delete session failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	h.clearSessionCookie(w)
@@ -225,7 +225,7 @@ func (h *Handler) handleSession(w http.ResponseWriter, r *http.Request, p *princ
 	user, err := h.Store.UserByID(r.Context(), p.Identity.UserID)
 	if err != nil {
 		h.clearSessionCookie(w)
-		writeAPIError(w, http.StatusUnauthorized, "unauthenticated", "authentication required")
+		writeAPIError(w, r, http.StatusUnauthorized, "unauthenticated", "authentication required")
 		return
 	}
 	writeJSON(w, http.StatusOK, sessionResponse{
@@ -241,32 +241,32 @@ func (h *Handler) handlePasswordChange(w http.ResponseWriter, r *http.Request, p
 		NewPassword     string `json:"newPassword"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	user, err := h.Store.UserByID(r.Context(), p.Identity.UserID)
 	if err != nil {
-		writeAPIError(w, http.StatusUnauthorized, "unauthenticated", "authentication required")
+		writeAPIError(w, r, http.StatusUnauthorized, "unauthenticated", "authentication required")
 		return
 	}
 	if !auth.VerifyPassword(user.PasswordHash, body.CurrentPassword) {
 		h.recordAudit(r, "user", user.ID, "auth.password.change", "user", user.ID, "failure", "current password is incorrect")
-		writeAPIError(w, http.StatusForbidden, "invalid_password", "current password is incorrect")
+		writeAPIError(w, r, http.StatusForbidden, "invalid_password", "current password is incorrect")
 		return
 	}
 	if err := auth.ValidatePassword(user.Username, body.NewPassword); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "weak_password", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "weak_password", err.Error())
 		return
 	}
 	hash, err := auth.HashPassword(body.NewPassword)
 	if err != nil {
 		h.Logger.Error("hash password failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if err := h.Store.SetUserPassword(r.Context(), user.ID, hash, false); err != nil {
 		h.Logger.Error("update password failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if err := h.Store.DeleteUserSessions(r.Context(), user.ID, p.SessionIDHash); err != nil {

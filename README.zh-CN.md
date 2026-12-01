@@ -41,7 +41,7 @@ CRProxy 刻意保持比 Harbor 更小的产品边界：单个 Go 进程、SQLite
 
 ![上游管理](docs/images/readme/upstreams.png)
 
-> 截图来自隔离的演示实例。当前管理台以中文为主；Registry API 和命令行接口与语言无关。
+> 截图来自隔离的演示实例。管理台支持英文和简体中文，默认英文，并会记住浏览器的语言选择。Registry 协议消息与运维命令行日志保持英文，以兼容客户端和现有工具链。
 
 ## 功能一览
 
@@ -54,6 +54,7 @@ CRProxy 刻意保持比 Harbor 更小的产品边界：单个 Go 进程、SQLite
 | 权限控制 | 全局 `admin`、`operator`、`viewer` 角色，PAT action scope，账号生命周期、改密，以及认证和写操作审计 |
 | 存储生命周期 | 本地与缓存逻辑配额、高低水位、LRU 淘汰、临时/回收站清理、GC、fsck 和可恢复上传会话 |
 | 管理台 | 内嵌 React 控制台，覆盖总览、本地镜像、缓存条目、上游、存储、上传、用户、Token、审计和运行时设置 |
+| 国际化 | 管理台支持英文和简体中文，默认英文；管理 API 错误按请求语言返回，日期按区域格式化，不自动跟随浏览器语言 |
 | 网络与 TLS | 管理面与 Registry 面共用或独立监听、原生 TLS 原子热加载、可信反向代理、HSTS，以及出站 HTTP/HTTPS 代理 |
 | 可观测性 | 健康/就绪探测、Prometheus 指标、请求与缓存活动、上游健康检查和结构化服务日志 |
 | 运维 | 离线备份恢复、主密钥轮换、systemd 集成、多架构二进制和多架构容器镜像 |
@@ -442,6 +443,7 @@ docs/                    设计、部署、一致性和验收文档
 - [鉴权与 TLS 设计](docs/auth-design.md)
 - [存储与缓存设计](docs/storage-design.md)
 - [前端设计](docs/frontend-design.md)
+- [国际化策略](docs/localization.md)
 - [发布验收基线](docs/acceptance-baseline.md)
 - [OCI 一致性报告](docs/conformance-report.md)
 - [Podman 冒烟测试](docs/podman-smoke.md)

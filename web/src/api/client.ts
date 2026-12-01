@@ -1,3 +1,4 @@
+import { acceptLanguage, t, tf } from "@/lib/i18n";
 import type {
   APIToken, APIErrorBody, AuditEvent, Breakdown, ContentEntry, EventTimeline, Job, ListResponse, Overview,
   RepositoryReferrer, RepositorySummary, RuntimeConfig, RuntimeSection, Session, StorageSettings, StorageSummaryFull, SystemInfo,
@@ -26,17 +27,18 @@ export function setCSRFToken(value?: string) {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  headers.set("Accept-Language", acceptLanguage());
   if (csrfToken && init.method && !["GET", "HEAD", "OPTIONS"].includes(init.method)) headers.set("X-CSRF-Token", csrfToken);
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (response.status === 401) {
     if (!path.endsWith("/auth/login")) window.dispatchEvent(new Event(unauthorizedEvent));
-    throw new ApiError(401, "unauthenticated", "登录已失效，请重新登录");
+    throw new ApiError(401, "unauthenticated", t("登录已失效，请重新登录"));
   }
   const contentType = response.headers.get("content-type") ?? "";
   if (!response.ok) {
     let body: APIErrorBody | undefined;
     if (contentType.includes("application/json")) body = await response.json().catch(() => undefined);
-    throw new ApiError(response.status, body?.code ?? "request_failed", body?.message ?? `请求失败（HTTP ${response.status}）`, body?.details);
+    throw new ApiError(response.status, body?.code ?? "request_failed", body?.message ?? tf`请求失败（HTTP ${response.status}）`, body?.details);
   }
   if (response.status === 204 || response.headers.get("content-length") === "0") return undefined as T;
   if (contentType.includes("application/json")) return response.json() as Promise<T>;
@@ -123,5 +125,7 @@ export const api = {
 };
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "未知错误";
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof TypeError) return t("网络请求失败，请检查网络连接后重试");
+  return t("操作失败，请稍后重试");
 }

@@ -85,7 +85,7 @@ func (h *Handler) handleUpstreamList(w http.ResponseWriter, r *http.Request, _ *
 	upstreams, err := h.upstreams.List(r.Context())
 	if err != nil {
 		h.Logger.Error("list upstreams failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	result := make([]upstreamResponse, 0, len(upstreams))
@@ -98,12 +98,12 @@ func (h *Handler) handleUpstreamList(w http.ResponseWriter, r *http.Request, _ *
 func (h *Handler) handleUpstreamGet(w http.ResponseWriter, r *http.Request, _ *principal) {
 	upstream, err := h.upstreams.Get(r.Context(), r.PathValue("id"))
 	if errors.Is(err, store.ErrNotFound) {
-		writeAPIError(w, http.StatusNotFound, "upstream_not_found", "upstream not found")
+		writeAPIError(w, r, http.StatusNotFound, "upstream_not_found", "upstream not found")
 		return
 	}
 	if err != nil {
 		h.Logger.Error("read upstream failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	writeJSON(w, http.StatusOK, toUpstreamResponse(upstream))
@@ -112,13 +112,13 @@ func (h *Handler) handleUpstreamGet(w http.ResponseWriter, r *http.Request, _ *p
 func (h *Handler) handleUpstreamCreate(w http.ResponseWriter, r *http.Request, p *principal) {
 	var body upstreamWriteRequest
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	input := upstreamInputFromRequest(body, nil, true)
 	upstream, err := h.upstreams.Create(r.Context(), input)
 	if err != nil {
-		h.writeUpstreamError(w, err)
+		h.writeUpstreamError(w, r, err)
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "upstream.create", "upstream", upstream.ID, "success", "")
@@ -129,28 +129,28 @@ func (h *Handler) handleUpstreamUpdate(w http.ResponseWriter, r *http.Request, p
 	upstreamID := r.PathValue("id")
 	existing, err := h.upstreams.Get(r.Context(), upstreamID)
 	if errors.Is(err, store.ErrNotFound) {
-		writeAPIError(w, http.StatusNotFound, "upstream_not_found", "upstream not found")
+		writeAPIError(w, r, http.StatusNotFound, "upstream_not_found", "upstream not found")
 		return
 	}
 	if err != nil {
 		h.Logger.Error("read upstream failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	var body upstreamWriteRequest
 	if err := decodeJSON(w, r, &body); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "invalid JSON request body")
 		return
 	}
 	if body.ID != "" && body.ID != upstreamID {
-		writeAPIError(w, http.StatusBadRequest, "invalid_request", "upstream id cannot be changed")
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_request", "upstream id cannot be changed")
 		return
 	}
 	input := upstreamInputFromRequest(body, &existing, false)
 	input.ID = upstreamID
 	updated, err := h.upstreams.Upsert(r.Context(), input)
 	if err != nil {
-		h.writeUpstreamError(w, err)
+		h.writeUpstreamError(w, r, err)
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "upstream.update", "upstream", upstreamID, "success", "")
@@ -161,11 +161,11 @@ func (h *Handler) handleUpstreamDelete(w http.ResponseWriter, r *http.Request, p
 	upstreamID := r.PathValue("id")
 	if err := h.upstreams.Delete(r.Context(), upstreamID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeAPIError(w, http.StatusNotFound, "upstream_not_found", "upstream not found")
+			writeAPIError(w, r, http.StatusNotFound, "upstream_not_found", "upstream not found")
 			return
 		}
 		h.Logger.Error("delete upstream failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "upstream.delete", "upstream", upstreamID, "success", "")
@@ -176,11 +176,11 @@ func (h *Handler) handleUpstreamTest(w http.ResponseWriter, r *http.Request, p *
 	upstreamID := r.PathValue("id")
 	if err := h.upstreams.Test(r.Context(), upstreamID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeAPIError(w, http.StatusNotFound, "upstream_not_found", "upstream not found")
+			writeAPIError(w, r, http.StatusNotFound, "upstream_not_found", "upstream not found")
 			return
 		}
 		h.recordAudit(r, "user", p.Identity.UserID, "upstream.test", "upstream", upstreamID, "failure", err.Error())
-		writeAPIError(w, http.StatusBadGateway, "upstream_unreachable", err.Error())
+		writeAPIError(w, r, http.StatusBadGateway, "upstream_unreachable", err.Error())
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "upstream.test", "upstream", upstreamID, "success", "")
@@ -270,18 +270,18 @@ func upstreamInputFromRequest(body upstreamWriteRequest, existing *store.Upstrea
 	return input
 }
 
-func (h *Handler) writeUpstreamError(w http.ResponseWriter, err error) {
+func (h *Handler) writeUpstreamError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, upstreammgr.ErrInvalid):
-		writeAPIError(w, http.StatusBadRequest, "invalid_upstream", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_upstream", err.Error())
 	case errors.Is(err, store.ErrNotFound):
-		writeAPIError(w, http.StatusNotFound, "upstream_not_found", "upstream not found")
+		writeAPIError(w, r, http.StatusNotFound, "upstream_not_found", "upstream not found")
 	case errors.Is(err, store.ErrConflict):
-		writeAPIError(w, http.StatusConflict, "upstream_conflict", "upstream already exists or was changed concurrently")
+		writeAPIError(w, r, http.StatusConflict, "upstream_conflict", "upstream already exists or was changed concurrently")
 	case isUniqueConstraint(err):
-		writeAPIError(w, http.StatusConflict, "upstream_conflict", "upstream id, name, route host or route prefix already exists")
+		writeAPIError(w, r, http.StatusConflict, "upstream_conflict", "upstream id, name, route host or route prefix already exists")
 	default:
 		h.Logger.Error("upstream operation failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
 }

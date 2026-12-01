@@ -1,17 +1,19 @@
+import { t } from "@/lib/i18n";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { errorMessage } from "@/api/client";
 
-export function LoadingState({ label = "正在加载…" }: { label?: string }) {
+export function LoadingState({ label = t("正在加载…") }: { label?: string }) {
   return <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{label}</div>;
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
     <Card className="border-destructive/30"><CardContent className="flex flex-col items-start gap-3 pt-5">
-      <div className="flex items-center gap-2 font-medium text-destructive"><AlertTriangle className="h-4 w-4" />加载失败</div>
-      <p className="text-sm text-muted-foreground">{error instanceof Error ? error.message : "请稍后重试"}</p>
-      {onRetry ? <Button variant="outline" size="sm" onClick={onRetry}>重试</Button> : null}
+      <div className="flex items-center gap-2 font-medium text-destructive"><AlertTriangle className="h-4 w-4" />{t("加载失败")}</div>
+      <p className="text-sm text-muted-foreground">{error ? errorMessage(error) : t("请稍后重试")}</p>
+      {onRetry ? <Button variant="outline" size="sm" onClick={onRetry}>{t("重试")}</Button> : null}
     </CardContent></Card>
   );
 }

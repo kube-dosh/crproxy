@@ -12,6 +12,7 @@ import (
 	"github.com/kube-dosh/crproxy/internal/auth"
 	"github.com/kube-dosh/crproxy/internal/cas"
 	"github.com/kube-dosh/crproxy/internal/jobs"
+	"github.com/kube-dosh/crproxy/internal/localization"
 	"github.com/kube-dosh/crproxy/internal/requestinfo"
 	"github.com/kube-dosh/crproxy/internal/runtimeconfig"
 	"github.com/kube-dosh/crproxy/internal/storage"
@@ -141,6 +142,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Language", string(localization.FromRequest(r)))
 	requestID := strings.TrimSpace(r.Header.Get("X-Request-Id"))
 	if requestID == "" || len(requestID) > 128 {
 		requestID = newRequestID()
@@ -156,23 +158,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p, err := h.authenticateSession(r)
 		if err != nil {
 			h.clearSessionCookie(w)
-			writeAPIError(w, http.StatusUnauthorized, "unauthenticated", "authentication required")
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthenticated", "authentication required")
 			return
 		}
 		if !safeMethod(r.Method) {
 			if !h.originAllowed(r) {
-				writeAPIError(w, http.StatusForbidden, "origin_invalid", "request origin is not allowed")
+				writeAPIError(w, r, http.StatusForbidden, "origin_invalid", "request origin is not allowed")
 				return
 			}
 			provided := r.Header.Get("X-CSRF-Token")
 			actual := hashToken(provided)
 			if provided == "" || subtle.ConstantTimeCompare([]byte(actual), []byte(p.SessionIDHashCSRF())) != 1 {
-				writeAPIError(w, http.StatusForbidden, "csrf_invalid", "CSRF token is missing or invalid")
+				writeAPIError(w, r, http.StatusForbidden, "csrf_invalid", "CSRF token is missing or invalid")
 				return
 			}
 		}
 		if p.MustChange && !passwordChangeAllowedPath(r.URL.Path) {
-			writeAPIError(w, http.StatusForbidden, "password_change_required", "password change is required before using the management API")
+			writeAPIError(w, r, http.StatusForbidden, "password_change_required", "password change is required before using the management API")
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), sessionPrincipalContextKey{}, p))

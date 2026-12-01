@@ -18,13 +18,13 @@ func (h *Handler) handleUploadsList(w http.ResponseWriter, r *http.Request, _ *p
 func (h *Handler) respondUploads(w http.ResponseWriter, r *http.Request, activeOnly bool) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"), 100)
 	if err != nil {
-		writeAPIError(w, http.StatusBadRequest, "invalid_limit", err.Error())
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_limit", err.Error())
 		return
 	}
 	uploads, err := h.Store.ListUploads(r.Context(), activeOnly, limit)
 	if err != nil {
 		h.Logger.Error("list uploads failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"uploads": uploads, "total": len(uploads)})
@@ -34,22 +34,22 @@ func (h *Handler) handleUploadDelete(w http.ResponseWriter, r *http.Request, p *
 	uploadID := r.PathValue("id")
 	upload, err := h.Store.UploadByID(r.Context(), uploadID)
 	if errors.Is(err, store.ErrNotFound) {
-		writeAPIError(w, http.StatusNotFound, "upload_not_found", "upload not found")
+		writeAPIError(w, r, http.StatusNotFound, "upload_not_found", "upload not found")
 		return
 	}
 	if err != nil {
 		h.Logger.Error("read upload failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if err := h.Store.DeleteUpload(r.Context(), uploadID); err != nil {
 		h.Logger.Error("delete upload record failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	if err := h.cas.DeleteUpload(uploadID); err != nil {
 		h.Logger.Error("delete upload file failed", "error", err)
-		writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
 		return
 	}
 	h.recordAudit(r, "user", p.Identity.UserID, "upload.cancel", "upload", uploadID, "success", "")

@@ -1,3 +1,4 @@
+import { t, useI18n } from "@/lib/i18n";
 import { useEffect, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -24,16 +25,18 @@ const pageTitles: Record<string, string> = { "/": "总览", "/local": "本地镜
 export function App() {
   const session = useSessionQuery();
   const pathname = usePathname();
+  const { locale } = useI18n();
   useUnauthorizedRedirect();
   useEffect(() => {
-    document.title = `${pageTitles[pathname] ?? (pathname.startsWith("/repositories/") ? "仓库详情" : "CRProxy")} · CRProxy`;
-  }, [pathname]);
+    const title = pageTitles[pathname] ?? (pathname.startsWith("/repositories/") ? t("仓库详情") : "CRProxy");
+    document.title = `${t(title)} · CRProxy`;
+  }, [locale, pathname]);
   useEffect(() => {
     if (!session.isLoading && !session.data && pathname !== "/login") navigate("/login", { replace: true });
     if (!session.isLoading && session.data && pathname === "/login") navigate("/", { replace: true });
   }, [session.isLoading, session.data, pathname]);
 
-  if (session.isLoading) return <div className="grid min-h-screen place-items-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /><span className="sr-only">正在加载</span></div>;
+  if (session.isLoading) return <div className="grid min-h-screen place-items-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /><span className="sr-only">{t("正在加载")}</span></div>;
   if (pathname === "/login" || !session.data) return <LoginPage />;
   if (session.data.user.mustChangePassword) {
     return <div className="min-h-screen bg-background p-4 sm:p-8"><ChangePasswordPage initial /></div>;
